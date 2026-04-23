@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kalkulator Makanan & Pajak</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { jakarta: ['"Plus Jakarta Sans"', "sans-serif"] },
+            colors: {
+              brand: {
+                50: "#fff8e6",
+                100: "#ffedb3",
+                500: "#f5a623",
+                600: "#e09510",
+                700: "#b87800",
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: "Plus Jakarta Sans", sans-serif;
+      }
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      input[type="number"] {
+        -moz-appearance: textfield;
+      }
+      .fade-in {
+        animation: fadeIn 0.25s ease both;
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50 min-h-screen py-8 px-4 text-gray-800">
+    <div class="max-w-2xl mx-auto">
+      <!-- Header -->
+      <div class="text-center mb-8">
+        <div
+          class="inline-flex items-center gap-2 bg-amber-50 text-amber-600 border border-amber-100 rounded-full px-4 py-1.5 text-xs font-bold tracking-wide mb-3"
+        >
+          🍽️ Bill Splitter
+        </div>
+        <h1 class="text-3xl font-extrabold text-gray-900">
+          Kalkulator Pesanan No Drama
+        </h1>
+        <p class="text-gray-500 text-sm mt-1">
+          Pesan sendiri-sendiri, bayar sesuai pesanan + pajak
+        </p>
+        <p class="text-gray-500 text-sm mt-1">NO DRAMA 👎</p>
+      </div>
+
+      <!-- Tax Setting -->
+      <div
+        class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-4"
+      >
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <p class="font-bold text-gray-800">Pajak / Tax</p>
+            <p class="text-xs text-gray-400 mt-0.5">
+              Aktifkan pajak yang berlaku
+            </p>
+          </div>
+          <button
+            id="add-tax-btn"
+            class="text-xs font-semibold text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 hover:bg-amber-100 transition flex items-center gap-1"
+          >
+            <svg
+              class="w-3 h-3"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Tambah
+          </button>
+        </div>
+        <div id="tax-tabs" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- People Cards -->
+      <div id="people-container" class="space-y-4 mb-4"></div>
+
+      <!-- Add Person Button -->
+      <button
+        id="add-person-btn"
+        class="w-full py-3.5 border-2 border-dashed border-blue-200 rounded-2xl text-blue-500 font-semibold text-sm hover:border-blue-400 hover:bg-blue-50 transition-all flex items-center justify-center gap-2 mb-6"
+      >
+        <svg
+          class="w-4 h-4"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2.5"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M12 4v16m8-8H4"
+          />
+        </svg>
+        Tambah Orang
+      </button>
+
+      <!-- Grand Summary -->
+      <div
+        class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-8"
+      >
+        <div class="bg-gray-900 px-6 py-5">
+          <p
+            class="text-gray-500 text-xs font-semibold uppercase tracking-widest mb-2"
+          >
+            Ringkasan Semua
+          </p>
+          <div class="flex justify-between items-end">
+            <span class="text-white font-bold text-lg">Total Keseluruhan</span>
+            <span
+              class="text-amber-400 font-extrabold text-2xl"
+              id="grand-total-display"
+              >Rp 0</span
+            >
+          </div>
+        </div>
+
+        <!-- Per-person breakdown rows -->
+        <div id="grand-breakdown" class="divide-y divide-gray-100"></div>
+
+        <!-- Grand tax row -->
+        <div
+          class="px-6 py-3 bg-gray-50 flex justify-between items-center text-sm text-gray-500 border-t border-gray-100"
+        >
+          <span>Total pajak (<span id="tax-pct-summary">11</span>%)</span>
+          <span class="font-semibold text-gray-700" id="grand-tax-display"
+            >Rp 0</span
+          >
+        </div>
+      </div>
+    </div>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const peopleContainer = document.getElementById("people-container");
+        const addPersonBtn = document.getElementById("add-person-btn");
+        const addTaxBtn = document.getElementById("add-tax-btn");
+        const taxTabsContainer = document.getElementById("tax-tabs");
+        const grandTotalDisplay = document.getElementById(
+          "grand-total-display",
+        );
+        const grandTaxDisplay = document.getElementById("grand-tax-display");
+        const grandBreakdown = document.getElementById("grand-breakdown");
+        const taxPctSummary = document.getElementById("tax-pct-summary");
+
+        const taxes = [];
+        let taxIdCounter = 0;
+
+        function getTotalTaxRate() {
+          return taxes
+            .filter((t) => t.active)
+            .reduce((sum, t) => sum + (parseFloat(t.rate) || 0), 0);
+        }
+
+        function createTaxTab(defaultName = "", defaultRate = "") {
+          const id = taxIdCounter++;
+          const tax = {
+            id,
+            name: defaultName,
+            rate: defaultRate,
+            active: true,
+          };
+          taxes.push(tax);
+
+          const tab = document.createElement("div");
+          tab.className =
+            "flex items-center gap-1.5 border rounded-xl px-3 py-2 text-xs font-semibold transition-all border-amber-300 bg-amber-50 text-amber-700";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = true;
+          checkbox.className = "accent-amber-500 cursor-pointer";
+          checkbox.addEventListener("change", () => {
+            tax.active = checkbox.checked;
+            tab.classList.toggle("opacity-40", !checkbox.checked);
+            calculate();
+          });
+
+          const nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.placeholder = "Nama...";
+          nameInput.value = defaultName;
+          nameInput.className =
+            "bg-transparent w-16 focus:outline-none placeholder-amber-300 font-semibold";
+          nameInput.addEventListener("input", () => {
+            tax.name = nameInput.value;
+            calculate();
+          });
+
+          const separator = document.createElement("span");
+          separator.textContent = "·";
+          separator.className = "text-amber-300";
+
+          const rateInput = document.createElement("input");
+          rateInput.type = "number";
+          rateInput.placeholder = "0";
+          rateInput.value = defaultRate;
+          rateInput.min = "0";
+          rateInput.step = "0.1";
+          rateInput.className =
+            "bg-transparent w-8 text-right focus:outline-none placeholder-amber-300";
+          rateInput.addEventListener("input", () => {
+            tax.rate = rateInput.value;
+            calculate();
+          });
+
+          const pct = document.createElement("span");
+          pct.textContent = "%";
+          pct.className = "text-amber-400";
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.innerHTML = `<svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+          deleteBtn.className =
+            "ml-1 text-amber-400 hover:text-red-500 transition-colors";
+          deleteBtn.addEventListener("click", () => {
+            const idx = taxes.findIndex((t) => t.id === id);
+            if (idx !== -1) taxes.splice(idx, 1);
+            tab.remove();
+            calculate();
+          });
+
+          tab.appendChild(checkbox);
+          tab.appendChild(nameInput);
+          tab.appendChild(separator);
+          tab.appendChild(rateInput);
+          tab.appendChild(pct);
+          tab.appendChild(deleteBtn);
+          taxTabsContainer.appendChild(tab);
+          calculate();
+        }
+
+        addTaxBtn.addEventListener("click", () => createTaxTab());
+
+        const formatter = new Intl.NumberFormat("id-ID", {
+          style: "currency",
+          currency: "IDR",
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        });
+
+        const avatarColors = [
+          "bg-blue-100 text-blue-600",
+          "bg-emerald-100 text-emerald-600",
+          "bg-rose-100 text-rose-600",
+          "bg-violet-100 text-violet-600",
+          "bg-amber-100 text-amber-600",
+          "bg-cyan-100 text-cyan-600",
+        ];
+
+        const cardAccents = [
+          "border-blue-200",
+          "border-emerald-200",
+          "border-rose-200",
+          "border-violet-200",
+          "border-amber-200",
+          "border-cyan-200",
+        ];
+
+        const headerBgs = [
+          "bg-blue-50",
+          "bg-emerald-50",
+          "bg-rose-50",
+          "bg-violet-50",
+          "bg-amber-50",
+          "bg-cyan-50",
+        ];
+
+        let personIndex = 0;
+        const people = [];
+
+        function getInitials(name) {
+          if (!name.trim()) return "?";
+          return name
+            .trim()
+            .split(" ")
+            .map((w) => w[0])
+            .join("")
+            .toUpperCase()
+            .slice(0, 2);
+        }
+
+        function calculate() {
+          const taxRate = getTotalTaxRate();
+          const activeNames = taxes
+            .filter((t) => t.active && t.name)
+            .map((t) => t.name)
+            .join(" + ");
+          taxPctSummary.textContent = activeNames
+            ? `${activeNames} ${taxRate}`
+            : taxRate;
+
+          let grandSubtotal = 0;
+          let grandTax = 0;
+
+          people.forEach((person) => {
+            const sub = person.getSubtotal();
+            const tax = sub * (taxRate / 100);
+            const total = sub + tax;
+            grandSubtotal += sub;
+            grandTax += tax;
+
+            if (person.subtotalEl)
+              person.subtotalEl.textContent = formatter.format(sub);
+            if (person.taxEl)
+              person.taxEl.textContent = `+ pajak ${formatter.format(tax)}`;
+            if (person.totalEl) {
+              person.totalEl.textContent = formatter.format(total);
+              if (total > 0) {
+                person.totalEl.classList.remove("text-gray-300");
+                person.totalEl.classList.add("text-gray-900");
+              } else {
+                person.totalEl.classList.remove("text-gray-900");
+                person.totalEl.classList.add("text-gray-300");
+              }
+            }
+          });
+
+          const grandTotal = grandSubtotal + grandTax;
+          grandTotalDisplay.textContent = formatter.format(grandTotal);
+          grandTaxDisplay.textContent = formatter.format(grandTax);
+
+          // Rebuild grand breakdown
+          grandBreakdown.innerHTML = "";
+          people.forEach((person) => {
+            const sub = person.getSubtotal();
+            const tax = sub * (taxRate / 100);
+            const total = sub + tax;
+            const name = person.getName();
+            const displayName =
+              name.trim() || "Orang " + (person.displayIdx + 1);
+
+            const row = document.createElement("div");
+            row.className = "flex items-center justify-between px-6 py-3.5";
+            row.innerHTML = `
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${avatarColors[person.colorIdx]}">
+                        ${getInitials(displayName)}
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold text-gray-700">${displayName}</p>
+                        <p class="text-xs text-gray-400">${formatter.format(sub)} + pajak ${formatter.format(tax)}</p>
+                    </div>
+                </div>
+                <span class="text-sm font-extrabold ${total > 0 ? "text-gray-900" : "text-gray-300"}">${formatter.format(total)}</span>
+            `;
+            grandBreakdown.appendChild(row);
+          });
+        }
+
+        function createPersonCard() {
+          const displayIdx = personIndex;
+          const colorIdx = personIndex % avatarColors.length;
+          personIndex++;
+          const id = "person-" + displayIdx;
+
+          const card = document.createElement("div");
+          card.className = `bg-white rounded-2xl shadow-sm border-2 ${cardAccents[colorIdx]} overflow-hidden fade-in`;
+
+          // Card HTML
+          card.innerHTML = `
+            <div class="${headerBgs[colorIdx]} px-5 py-4 flex items-center gap-3">
+                <div class="avatar-circle w-10 h-10 rounded-full flex items-center justify-center text-sm font-extrabold flex-shrink-0 ${avatarColors[colorIdx]}">?</div>
+                <input type="text" placeholder="Nama orang ${displayIdx + 1}..."
+                    class="person-name flex-1 bg-transparent text-gray-900 font-bold text-base placeholder-gray-400 focus:outline-none border-b-2 border-transparent focus:border-gray-400 pb-0.5 transition-colors">
+                <button class="delete-person-btn p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Hapus orang">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Items list -->
+            <div class="items-list px-5 pt-4 space-y-2"></div>
+
+            <!-- Add item btn -->
+            <div class="px-5 py-3">
+                <button class="add-item-btn w-full py-2.5 border border-dashed border-gray-200 rounded-xl text-gray-400 text-xs font-semibold hover:border-amber-400 hover:text-amber-500 hover:bg-amber-50 transition-all flex items-center justify-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Tambah Pesanan
+                </button>
+            </div>
+
+            <!-- Footer: subtotal, tax, total -->
+            <div class="border-t border-gray-100 px-5 py-3.5 flex items-center justify-between">
+                <div>
+                    <p class="person-subtotal text-xs font-medium text-gray-400">Rp 0</p>
+                    <p class="person-tax text-xs text-gray-300 mt-0.5">+ pajak Rp 0</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-gray-400 mb-0.5">Total Bayar</p>
+                    <p class="person-total text-2xl font-extrabold text-gray-300">Rp 0</p>
+                </div>
+            </div>
+        `;
+
+          const avatarCircle = card.querySelector(".avatar-circle");
+          const nameInput = card.querySelector(".person-name");
+          const itemsList = card.querySelector(".items-list");
+          const addItemBtn = card.querySelector(".add-item-btn");
+          const deletePersonBtn = card.querySelector(".delete-person-btn");
+          const subtotalEl = card.querySelector(".person-subtotal");
+          const taxEl = card.querySelector(".person-tax");
+          const totalEl = card.querySelector(".person-total");
+
+          nameInput.addEventListener("input", () => {
+            const initials = getInitials(nameInput.value) || "?";
+            avatarCircle.textContent = initials;
+            calculate();
+          });
+
+          addItemBtn.addEventListener("click", () => {
+            itemsList.appendChild(createItemRow());
+            calculate();
+          });
+
+          deletePersonBtn.addEventListener("click", () => {
+            const pIdx = people.findIndex((p) => p.id === id);
+            if (pIdx !== -1) people.splice(pIdx, 1);
+            card.remove();
+            calculate();
+          });
+
+          function getSubtotal() {
+            let sub = 0;
+            card.querySelectorAll(".price-input").forEach((inp) => {
+              sub += parseFloat(inp.value) || 0;
+            });
+            return sub;
+          }
+
+          function getName() {
+            return nameInput.value;
+          }
+
+          people.push({
+            id,
+            displayIdx,
+            colorIdx,
+            getSubtotal,
+            getName,
+            subtotalEl,
+            taxEl,
+            totalEl,
+          });
+
+          // Auto-add first item row
+          itemsList.appendChild(createItemRow());
+
+          return card;
+        }
+
+        function createItemRow() {
+          const row = document.createElement("div");
+          row.className = "flex gap-2 items-center fade-in";
+
+          const nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.placeholder = "Nama makanan...";
+          nameInput.className =
+            "flex-1 min-w-0 px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition placeholder-gray-300 bg-gray-50";
+
+          const priceWrap = document.createElement("div");
+          priceWrap.className = "relative w-32 flex-shrink-0";
+
+          const prefix = document.createElement("span");
+          prefix.className =
+            "absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none";
+          prefix.textContent = "Rp";
+
+          const priceInput = document.createElement("input");
+          priceInput.type = "number";
+          priceInput.placeholder = "0";
+          priceInput.min = "0";
+          priceInput.className =
+            "price-input w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-xl text-right font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition placeholder-gray-300 bg-gray-50";
+          priceInput.addEventListener("input", calculate);
+
+          priceWrap.appendChild(prefix);
+          priceWrap.appendChild(priceInput);
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.className =
+            "flex-shrink-0 p-1.5 rounded-lg text-gray-300 hover:text-red-400 hover:bg-red-50 transition-colors";
+          deleteBtn.title = "Hapus item";
+          deleteBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+          deleteBtn.addEventListener("click", () => {
+            const siblings = row.parentElement
+              ? row.parentElement.querySelectorAll(".flex.gap-2")
+              : [];
+            if (siblings.length > 1) {
+              row.remove();
+            } else {
+              nameInput.value = "";
+              priceInput.value = "";
+            }
+            calculate();
+          });
+
+          row.appendChild(nameInput);
+          row.appendChild(priceWrap);
+          row.appendChild(deleteBtn);
+          return row;
+        }
+
+        addPersonBtn.addEventListener("click", () => {
+          peopleContainer.appendChild(createPersonCard());
+          calculate();
+        });
+
+        // Init: 2 orang default + tax tabs
+        createTaxTab("PPN", "11");
+        createTaxTab("Service", "5");
+        peopleContainer.appendChild(createPersonCard());
+        peopleContainer.appendChild(createPersonCard());
+        calculate();
+      });
+    </script>
+  </body>
+</html>
